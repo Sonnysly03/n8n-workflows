@@ -1,0 +1,371 @@
+{
+  "name": "VendFlow - Buyer order page",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "vendflow-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "77145c8f-2800-4fb2-b4bb-c7a1c8fa0e55",
+      "name": "Buyer Link",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        128
+      ],
+      "webhookId": "3f2c12fc-8335-4fbd-ab5f-6fda23e882d8"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ String($json.query.t ?? '').length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 30
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bd78fef7-b086-458a-8e2f-a605419617d6",
+      "name": "Token Looks Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "buyer_token",
+              "keyValue": "={{ String($('Buyer Link').item.json.query.t).trim() }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "6a3f73ce-81a7-414d-bb5c-b9ba55559cd7",
+      "name": "Find Order By Token",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        48
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.order_code ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a8baec2b-150c-40ae-9b5d-c8e9ca66d6c8",
+      "name": "Order Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "dv80flNCJn2PGvrg",
+          "cachedResultName": "vendflow_vendors"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $json.vendor_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "45ca0c23-8959-4066-8e29-0dc2b3fd8347",
+      "name": "Find Vendor Name",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fQKalVYlRNoTisHa",
+          "cachedResultName": "vendflow_payments"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ $('Find Order By Token').item.json.order_code }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $('Find Order By Token').item.json.vendor_id }}"
+            }
+          ]
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByDirection": "ASC"
+      },
+      "id": "2d507d62-d1f0-4dbd-8450-8b0fd3d36414",
+      "name": "Get Payments",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = $('Find Order By Token').first().json;\nconst vendor = $('Find Vendor Name').first().json;\nconst payments = $input.all().map(i => i.json).filter(p => p.amount !== undefined && p.amount !== null);\n\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\nconst naira = (n) => '\\u20a6' + Number(n || 0).toLocaleString('en-NG');\nconst day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', year: 'numeric' });\n\nconst labels = { new: 'Awaiting payment', part_paid: 'Part paid', paid: 'Paid in full', cancelled: 'Cancelled' };\nconst colours = { new: '#92400e', part_paid: '#1d4ed8', paid: '#166534', cancelled: '#6b7280' };\nconst key = order.status === 'cancelled' ? 'cancelled' : Number(order.balance) <= 0 ? 'paid' : Number(order.paid) > 0 ? 'part_paid' : 'new';\nconst status = labels[key];\nconst colour = colours[key];\nconst delivery = { not_started: 'Not started', in_progress: 'In progress', sent: 'Sent out', delivered: 'Delivered', cancelled: 'Cancelled' }[order.status === 'cancelled' ? 'cancelled' : (order.fulfilment || 'not_started')] || 'Not started';\nconst vendorName = esc(vendor.vendor_name || 'Your seller');\n\nconst rows = payments.length\n  ? payments.map(p => '<tr><td>' + day(p.createdAt) + '</td><td style=\"text-align:right\">' + naira(p.amount) + '</td></tr>').join('')\n  : '<tr><td colspan=\"2\" style=\"color:#6b7280\">No payments recorded yet.</td></tr>';\n\nconst html = '<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Order ' + esc(order.order_code) + '</title></head>'\n+ '<body style=\"font-family:system-ui,sans-serif;max-width:440px;margin:24px auto;padding:0 16px;color:#1a1a1a;line-height:1.45\">'\n+ '<p style=\"margin:0;color:#6b7280;font-size:14px\">Order from ' + vendorName + '</p>'\n+ '<h1 style=\"font-size:22px;margin:4px 0 12px\">' + esc(order.item) + '</h1>'\n+ '<p style=\"display:inline-block;margin:0 0 16px;padding:4px 10px;border-radius:999px;background:#f3f4f6;color:' + colour + ';font-weight:600;font-size:14px\">' + status + '</p>'\n+ '<table style=\"width:100%;border-collapse:collapse;font-size:16px\">'\n+ '<tr><td>Order code</td><td style=\"text-align:right\">' + esc(order.order_code) + '</td></tr>'\n+ '<tr><td>Total</td><td style=\"text-align:right\">' + naira(order.total) + '</td></tr>'\n+ '<tr><td>Paid so far</td><td style=\"text-align:right\">' + naira(order.paid) + '</td></tr>'\n+ '<tr><td><strong>Balance</strong></td><td style=\"text-align:right\"><strong>' + naira(order.balance) + '</strong></td></tr>'\n+ '<tr><td>Delivery</td><td style=\"text-align:right\">' + delivery + '</td></tr>'\n+ '<tr><td>Due date</td><td style=\"text-align:right\">' + day(order.due_date) + '</td></tr>'\n+ '</table>'\n+ '<h2 style=\"font-size:16px;margin:24px 0 8px\">Payments recorded</h2>'\n+ '<table style=\"width:100%;border-collapse:collapse;font-size:15px\">' + rows + '</table>'\n+ '<p style=\"margin-top:28px;font-size:13px;color:#6b7280\">This page shows what the seller has recorded. VendFlow does not hold money and does not check bank transfers. Keep your own proof of payment.</p>'\n+ '</body></html>';\n\nreturn [{ json: { html } }];"
+      },
+      "id": "31b239f8-5bef-46e3-81a3-4a91fd1272eb",
+      "name": "Build Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex"
+              }
+            ]
+          }
+        }
+      },
+      "id": "7eed4e85-ea17-4b5d-b935-e0e079f96c67",
+      "name": "Show Order Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Order not found</title></head><body style=\"font-family:system-ui,sans-serif;max-width:420px;margin:40px auto;padding:0 16px;color:#1a1a1a\"><h1 style=\"font-size:20px\">Order not found</h1><p>This link is not valid. Ask the seller to send you the link again.</p></body></html>",
+        "options": {
+          "responseCode": 404,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Robots-Tag",
+                "value": "noindex"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ccd294cb-a8b4-4cbf-b6f0-ec2fb0aa46c9",
+      "name": "Not Found Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        224
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Buyer Link": {
+      "main": [
+        [
+          {
+            "node": "Token Looks Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Looks Valid": {
+      "main": [
+        [
+          {
+            "node": "Find Order By Token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Order By Token": {
+      "main": [
+        [
+          {
+            "node": "Order Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Found": {
+      "main": [
+        [
+          {
+            "node": "Find Vendor Name",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Found Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Vendor Name": {
+      "main": [
+        [
+          {
+            "node": "Get Payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Payments": {
+      "main": [
+        [
+          {
+            "node": "Build Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page": {
+      "main": [
+        [
+          {
+            "node": "Show Order Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "ca06dfa3-3da5-4fdd-bc75-488a1a165b57",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "ebe5475c8fc356dcdfd25eb79a177dc2536055d170919a94e60300bf298bd43b"
+  },
+  "nodeGroups": [],
+  "id": "23urURuANg84rGP9",
+  "tags": []
+}

@@ -1,0 +1,654 @@
+{
+  "name": "VendFlow - Update order status",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Update an order",
+        "formDescription": "Move an order forward, or cancel it.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Vendor code",
+              "fieldType": "password",
+              "fieldName": "vendor_code",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Order code",
+              "fieldName": "order_code",
+              "placeholder": "VF-261218-1234",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "New stage",
+              "fieldType": "dropdown",
+              "fieldName": "stage",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "In progress"
+                  },
+                  {
+                    "option": "Sent out"
+                  },
+                  {
+                    "option": "Delivered"
+                  },
+                  {
+                    "option": "Cancelled"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Note (optional)",
+              "fieldName": "note"
+            },
+            {
+              "fieldLabel": "Only if money is still owing",
+              "fieldType": "checkbox",
+              "fieldName": "owing_ack",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "I know a balance is still owing and I want to continue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Update order",
+          "path": "vendflow-update-status"
+        }
+      },
+      "id": "12139d58-1bb9-4f3e-91bd-2742e2cf1539",
+      "name": "Status Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        288
+      ],
+      "webhookId": "f4c499a5-5d0d-4901-b40d-5c08588acb7a"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "dv80flNCJn2PGvrg",
+          "cachedResultName": "vendflow_vendors"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "access_code",
+              "keyValue": "={{ String($('Status Form').item.json.vendor_code ?? '').trim() }}"
+            },
+            {
+              "keyName": "active",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "dd654041-93a3-4c5c-a70b-85a263c3bedc",
+      "name": "Find Vendor",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        288
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.vendor_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bca53ef9-84e9-4ae7-be96-01dd01d94808",
+      "name": "Vendor Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ String($('Status Form').item.json.order_code ?? '').trim().toUpperCase() }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $json.vendor_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "967c1643-6c18-45a9-9f11-de13c21a36c1",
+      "name": "Find Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        192
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.order_code ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "533c41b5-a042-4427-beec-820ee464ba0a",
+      "name": "Order Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "new_stage",
+              "type": "string",
+              "value": "={{ ({ 'In progress': 'in_progress', 'Sent out': 'sent', 'Delivered': 'delivered', 'Cancelled': 'cancelled' })[$('Status Form').item.json.stage] ?? '' }}"
+            },
+            {
+              "id": "e2",
+              "name": "old_stage",
+              "type": "string",
+              "value": "={{ $json.status === 'cancelled' ? 'cancelled' : ($json.fulfilment || 'not_started') }}"
+            },
+            {
+              "id": "e3",
+              "name": "note",
+              "type": "string",
+              "value": "={{ String($('Status Form').item.json.note ?? '').trim() }}"
+            },
+            {
+              "id": "e4",
+              "name": "acknowledged",
+              "type": "boolean",
+              "value": "={{ Array.isArray($('Status Form').item.json.owing_ack) ? $('Status Form').item.json.owing_ack.length > 0 : !!$('Status Form').item.json.owing_ack }}"
+            },
+            {
+              "id": "e5",
+              "name": "problem",
+              "type": "string",
+              "value": "={{ (() => { const rank = { not_started: 0, in_progress: 1, sent: 2, delivered: 3 }; const to = ({ 'In progress': 'in_progress', 'Sent out': 'sent', 'Delivered': 'delivered', 'Cancelled': 'cancelled' })[$('Status Form').item.json.stage]; const from = $json.status === 'cancelled' ? 'cancelled' : ($json.fulfilment || 'not_started'); const ack = Array.isArray($('Status Form').item.json.owing_ack) ? $('Status Form').item.json.owing_ack.length > 0 : !!$('Status Form').item.json.owing_ack; const bal = Number($json.balance); if (!to) return 'Choose a stage.'; if (from === 'cancelled') return 'This order is already cancelled.'; if (from === 'delivered') return 'This order is already delivered.'; if (to !== 'cancelled' && rank[to] <= rank[from]) return 'This order is already at that stage or further along.'; if ((to === 'sent' || to === 'delivered') && bal > 0 && !ack) return '\\u20a6' + bal.toLocaleString('en-NG') + ' is still owing. Tick the box to continue anyway.'; return ''; })() }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f1f20129-b43f-4af1-9dbf-d3e456c9b216",
+      "name": "Check Change",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.problem }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4c2928d0-6ffa-41b0-877a-02c494cabf6a",
+      "name": "Change Is Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ $json.order_code }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $json.vendor_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fulfilment": "={{ $json.new_stage }}",
+            "status": "={{ $json.new_stage === 'cancelled' ? 'cancelled' : $json.status }}"
+          },
+          "schema": [
+            {
+              "id": "fulfilment",
+              "displayName": "fulfilment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df38ad14-8070-41e8-8814-4defb23715a8",
+      "name": "Update Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1616,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HJ4XJGzG7BrTYtWi",
+          "cachedResultName": "vendflow_status_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_id": "={{ $('Check Change').item.json.vendor_id }}",
+            "order_code": "={{ $('Check Change').item.json.order_code }}",
+            "from_status": "={{ $('Check Change').item.json.old_stage }}",
+            "to_status": "={{ $('Check Change').item.json.new_stage }}",
+            "note": "={{ [($('Check Change').item.json.new_stage === 'sent' || $('Check Change').item.json.new_stage === 'delivered') && Number($('Check Change').item.json.balance) > 0 ? 'Balance owing of ' + $('Check Change').item.json.balance + ' acknowledged by vendor' : '', $('Check Change').item.json.new_stage === 'cancelled' && Number($('Check Change').item.json.paid) > 0 ? 'Cancelled with ' + $('Check Change').item.json.paid + ' already paid; refund to arrange' : '', $('Check Change').item.json.note].filter(Boolean).join('. ') }}"
+          },
+          "schema": [
+            {
+              "id": "vendor_id",
+              "displayName": "vendor_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_code",
+              "displayName": "order_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "from_status",
+              "displayName": "from_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "to_status",
+              "displayName": "to_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "31c4793d-cbda-4ba0-bcfb-6f3f16d91abd",
+      "name": "Save Status History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ 'Order ' + $('Check Change').item.json.order_code + ' updated' }}",
+        "completionMessage": "={{ (() => { const c = $('Check Change').item.json; const labels = { in_progress: 'In progress', sent: 'Sent out', delivered: 'Delivered', cancelled: 'Cancelled' }; let m = 'Stage is now: ' + labels[c.new_stage] + '.'; if (c.new_stage === 'cancelled' && Number(c.paid) > 0) m += ' \\u20a6' + Number(c.paid).toLocaleString('en-NG') + ' was already paid. Arrange the refund with the buyer.'; else if (Number(c.balance) > 0 && c.new_stage !== 'cancelled') m += ' Balance still owing: \\u20a6' + Number(c.balance).toLocaleString('en-NG') + '.'; return m; })() }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8d327da2-8168-4291-b0c0-6f714ea31a76",
+      "name": "Order Updated",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2064,
+        128
+      ],
+      "webhookId": "9c981298-123a-4b87-b22e-4d268dc0bd17"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Order not changed",
+        "completionMessage": "={{ $json.problem }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4909e12d-8ab1-4ccf-a1c9-50d53feba983",
+      "name": "Show Problem",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1728,
+        192
+      ],
+      "webhookId": "c321c1b8-9144-4f56-87fd-d30c037502e2"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Order not found",
+        "completionMessage": "No order with that code exists under your vendor code. Nothing was changed.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c8cd7608-8bbd-476e-8ba5-aacd549e8c30",
+      "name": "Order Not Found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        288
+      ],
+      "webhookId": "efc8f731-7fe4-41a3-8d8e-1f3527e85a2b"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Vendor code not recognised",
+        "completionMessage": "Check the code and try again. Nothing was changed.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8bb61f8a-1303-45c9-a6d3-0e4ec1c3976a",
+      "name": "Code Not Recognised",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        384
+      ],
+      "webhookId": "e6b5bdba-1f99-4a4e-a6ba-507f9041dd75"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Status Form": {
+      "main": [
+        [
+          {
+            "node": "Find Vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Vendor": {
+      "main": [
+        [
+          {
+            "node": "Vendor Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor Found": {
+      "main": [
+        [
+          {
+            "node": "Find Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code Not Recognised",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Order": {
+      "main": [
+        [
+          {
+            "node": "Order Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Found": {
+      "main": [
+        [
+          {
+            "node": "Check Change",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Change": {
+      "main": [
+        [
+          {
+            "node": "Change Is Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Change Is Valid": {
+      "main": [
+        [
+          {
+            "node": "Update Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Order": {
+      "main": [
+        [
+          {
+            "node": "Save Status History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Status History": {
+      "main": [
+        [
+          {
+            "node": "Order Updated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "72cfc942-edd6-46fd-85e2-ef479b7c925c",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "ebe5475c8fc356dcdfd25eb79a177dc2536055d170919a94e60300bf298bd43b"
+  },
+  "nodeGroups": [
+    {
+      "id": "afeb127c-9b50-4f25-a867-a9257bf655df",
+      "name": "Apply change",
+      "nodeIds": [
+        "df38ad14-8070-41e8-8814-4defb23715a8",
+        "31c4793d-cbda-4ba0-bcfb-6f3f16d91abd",
+        "8d327da2-8168-4291-b0c0-6f714ea31a76"
+      ],
+      "description": "Updates the order stage (and status if cancelled) and logs the change."
+    }
+  ],
+  "id": "D4xlMmpRjZ5v0k7C",
+  "tags": []
+}

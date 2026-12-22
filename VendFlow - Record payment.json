@@ -1,0 +1,972 @@
+{
+  "name": "VendFlow - Record payment",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Record a payment",
+        "formDescription": "Only record money you have seen in your bank app.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Vendor code",
+              "fieldType": "password",
+              "fieldName": "vendor_code",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Order code",
+              "fieldName": "order_code",
+              "placeholder": "VF-261218-1234",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Amount received (naira)",
+              "fieldType": "number",
+              "fieldName": "amount",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Bank reference or sender name (optional)",
+              "fieldName": "reference"
+            },
+            {
+              "fieldLabel": "Confirmation",
+              "fieldType": "checkbox",
+              "fieldName": "confirm",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "I have seen this money in my bank app"
+                  }
+                ]
+              },
+              "limitSelection": "exact",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Record payment",
+          "path": "vendflow-record-payment"
+        }
+      },
+      "id": "284859ff-323f-46d4-8271-aab93cca01bf",
+      "name": "Payment Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        384
+      ],
+      "webhookId": "2e5bd304-8925-41eb-90cc-434e3329b08a"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "dv80flNCJn2PGvrg",
+          "cachedResultName": "vendflow_vendors"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "access_code",
+              "keyValue": "={{ String($('Payment Form').item.json.vendor_code ?? '').trim() }}"
+            },
+            {
+              "keyName": "active",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "f76fcd78-9e96-4815-a158-9a2ca23e9bee",
+      "name": "Find Vendor",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        384
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.vendor_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e14b3c13-e255-4980-a184-59b178d797a0",
+      "name": "Vendor Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ String($('Payment Form').item.json.order_code ?? '').trim().toUpperCase() }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $json.vendor_id }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "76ffc94b-1ce2-462e-82a9-96a314ea8f59",
+      "name": "Find Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        288
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.order_code ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "28d564a3-0501-4c1d-b85c-5410996a51ff",
+      "name": "Order Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "amount",
+              "type": "number",
+              "value": "={{ Number($('Payment Form').item.json.amount ?? 0) }}"
+            },
+            {
+              "id": "c2",
+              "name": "reference",
+              "type": "string",
+              "value": "={{ String($('Payment Form').item.json.reference ?? '').trim() }}"
+            },
+            {
+              "id": "c3",
+              "name": "problem",
+              "type": "string",
+              "value": "={{ !(Array.isArray($('Payment Form').item.json.confirm) ? $('Payment Form').item.json.confirm.length > 0 : !!$('Payment Form').item.json.confirm) ? 'Tick the box to confirm you have seen the money in your bank app.' : !(Number($('Payment Form').item.json.amount) > 0) ? 'Enter an amount more than zero.' : $json.status === 'cancelled' ? 'This order is cancelled.' : Number($json.balance) <= 0 ? 'This order is already fully paid.' : Number($('Payment Form').item.json.amount) > Number($json.balance) ? 'The amount is more than the balance of ₦' + Number($json.balance).toLocaleString('en-NG') + '.' : '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "becc01f4-5cc7-4053-8d98-f4b0a7f55345",
+      "name": "Check Payment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.problem }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "076e7381-1939-4250-a846-d6d35c845fea",
+      "name": "Payment Is Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fQKalVYlRNoTisHa",
+          "cachedResultName": "vendflow_payments"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ $('Check Payment').item.json.order_code }}"
+            },
+            {
+              "keyName": "amount",
+              "keyValue": "={{ $('Check Payment').item.json.amount }}"
+            },
+            {
+              "keyName": "createdAt",
+              "condition": "gt",
+              "keyValue": "={{ $now.minus({ minutes: 10 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "08ab02dd-c7aa-4ab5-8787-107a4cd694df",
+      "name": "Find Recent Payment",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        96
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.order_code ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e21a5740-b5e6-4e11-9d6a-95b805d04a4f",
+      "name": "Same Payment Just Recorded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1792,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Already recorded",
+        "completionMessage": "A payment of this amount was recorded for this order in the last 10 minutes. Nothing was saved.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9645dee7-34fa-4963-8047-645652a345d2",
+      "name": "Show Duplicate",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2176,
+        0
+      ],
+      "webhookId": "312cc8ad-b9a2-429d-83b8-f8b138947563"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fQKalVYlRNoTisHa",
+          "cachedResultName": "vendflow_payments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_id": "={{ $('Check Payment').item.json.vendor_id }}",
+            "order_code": "={{ $('Check Payment').item.json.order_code }}",
+            "amount": "={{ $('Check Payment').item.json.amount }}",
+            "recorded_by": "vendor (payment form, bank app seen)",
+            "reference": "={{ $('Check Payment').item.json.reference }}"
+          },
+          "schema": [
+            {
+              "id": "vendor_id",
+              "displayName": "vendor_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_code",
+              "displayName": "order_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recorded_by",
+              "displayName": "recorded_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference",
+              "displayName": "reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8a9c6058-dbda-440f-8f3e-8b5e65a476fb",
+      "name": "Save Payment",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2064,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fQKalVYlRNoTisHa",
+          "cachedResultName": "vendflow_payments"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ $('Check Payment').item.json.order_code }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $('Check Payment').item.json.vendor_id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "ca85241e-f4c7-4fcb-a0ec-9154b2016fb3",
+      "name": "Get All Payments For Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2288,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "amount"
+            }
+          ]
+        },
+        "options": {
+          "outputFormat": "singleItem"
+        }
+      },
+      "id": "eabed7f6-313a-4785-b9a4-19561822219c",
+      "name": "Add Up Payments",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        2512,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1",
+              "name": "paid",
+              "type": "number",
+              "value": "={{ $json.sum_amount }}"
+            },
+            {
+              "id": "d2",
+              "name": "balance",
+              "type": "number",
+              "value": "={{ Number($('Check Payment').item.json.total) - $json.sum_amount }}"
+            },
+            {
+              "id": "d3",
+              "name": "status",
+              "type": "string",
+              "value": "={{ Number($('Check Payment').item.json.total) - $json.sum_amount <= 0 ? 'paid' : 'part_paid' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b9ee1144-94e2-4621-a551-60c73eb9b7f4",
+      "name": "Work Out Totals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2736,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_code",
+              "keyValue": "={{ $('Check Payment').item.json.order_code }}"
+            },
+            {
+              "keyName": "vendor_id",
+              "keyValue": "={{ $('Check Payment').item.json.vendor_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "paid": "={{ $json.paid }}",
+            "balance": "={{ $json.balance }}",
+            "status": "={{ $json.status }}"
+          },
+          "schema": [
+            {
+              "id": "paid",
+              "displayName": "paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "balance",
+              "displayName": "balance",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ff9be1ee-9169-43ff-b33e-5542baddf330",
+      "name": "Update Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2960,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "HJ4XJGzG7BrTYtWi",
+          "cachedResultName": "vendflow_status_history"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_id": "={{ $('Check Payment').item.json.vendor_id }}",
+            "order_code": "={{ $('Check Payment').item.json.order_code }}",
+            "from_status": "={{ $('Check Payment').item.json.status }}",
+            "to_status": "={{ $('Work Out Totals').item.json.status }}",
+            "note": "={{ 'Payment of ' + $('Check Payment').item.json.amount + ' recorded by vendor' + ($('Check Payment').item.json.reference ? ' (ref: ' + $('Check Payment').item.json.reference + ')' : '') }}"
+          },
+          "schema": [
+            {
+              "id": "vendor_id",
+              "displayName": "vendor_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_code",
+              "displayName": "order_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "from_status",
+              "displayName": "from_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "to_status",
+              "displayName": "to_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "849fe9f0-4c7a-4b0f-8d6a-02220fcee64a",
+      "name": "Save Status History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3184,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ 'Payment recorded for ' + $('Check Payment').item.json.order_code }}",
+        "completionMessage": "={{ 'Paid so far: ₦' + $('Work Out Totals').item.json.paid.toLocaleString('en-NG') + '. Balance: ₦' + $('Work Out Totals').item.json.balance.toLocaleString('en-NG') + '. Status: ' + $('Work Out Totals').item.json.status + '.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "373e0084-b893-4de3-b906-b08fd490b1a6",
+      "name": "Payment Recorded",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3408,
+        320
+      ],
+      "webhookId": "46cec54f-fcdd-48d8-b3ea-c2644c4c5460"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Payment not recorded",
+        "completionMessage": "={{ $json.problem }} Go back and try again.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a8974b12-e65c-4139-ad67-ed6072036200",
+      "name": "Show Problem",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1568,
+        288
+      ],
+      "webhookId": "5d22c434-a6e4-4276-96a9-569ab2386d62"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Order not found",
+        "completionMessage": "No order with that code exists under your vendor code. Nothing was saved.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "019eddfe-d426-46b5-a45d-031c71c6fc6f",
+      "name": "Order Not Found",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        384
+      ],
+      "webhookId": "92a2d5c6-53a4-451b-b16d-a63706bf8504"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Vendor code not recognised",
+        "completionMessage": "Check the code and try again. Nothing was saved.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "648286c0-e6f6-41b3-96d5-3051df7aa511",
+      "name": "Code Not Recognised",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        480
+      ],
+      "webhookId": "546b9396-85b5-4688-aca6-39f14fe30db0"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Payment Form": {
+      "main": [
+        [
+          {
+            "node": "Find Vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Vendor": {
+      "main": [
+        [
+          {
+            "node": "Vendor Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor Found": {
+      "main": [
+        [
+          {
+            "node": "Find Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code Not Recognised",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Order": {
+      "main": [
+        [
+          {
+            "node": "Order Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Found": {
+      "main": [
+        [
+          {
+            "node": "Check Payment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Payment": {
+      "main": [
+        [
+          {
+            "node": "Payment Is Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Is Valid": {
+      "main": [
+        [
+          {
+            "node": "Find Recent Payment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Recent Payment": {
+      "main": [
+        [
+          {
+            "node": "Same Payment Just Recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Same Payment Just Recorded": {
+      "main": [
+        [
+          {
+            "node": "Show Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Payment": {
+      "main": [
+        [
+          {
+            "node": "Get All Payments For Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Payments For Order": {
+      "main": [
+        [
+          {
+            "node": "Add Up Payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Up Payments": {
+      "main": [
+        [
+          {
+            "node": "Work Out Totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Out Totals": {
+      "main": [
+        [
+          {
+            "node": "Update Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Order": {
+      "main": [
+        [
+          {
+            "node": "Save Status History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Status History": {
+      "main": [
+        [
+          {
+            "node": "Payment Recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "82f241ae-9c55-42f8-9074-2414650c6d98",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "ebe5475c8fc356dcdfd25eb79a177dc2536055d170919a94e60300bf298bd43b"
+  },
+  "nodeGroups": [
+    {
+      "id": "437a4619-44f6-4aee-8525-8ec99b6f1aa0",
+      "name": "Save and update order",
+      "nodeIds": [
+        "8a9c6058-dbda-440f-8f3e-8b5e65a476fb",
+        "ca85241e-f4c7-4fcb-a0ec-9154b2016fb3",
+        "eabed7f6-313a-4785-b9a4-19561822219c",
+        "b9ee1144-94e2-4621-a551-60c73eb9b7f4",
+        "ff9be1ee-9169-43ff-b33e-5542baddf330",
+        "849fe9f0-4c7a-4b0f-8d6a-02220fcee64a",
+        "373e0084-b893-4de3-b906-b08fd490b1a6"
+      ],
+      "description": "Saves the payment, adds up all payments, updates paid, balance and status, logs the change."
+    }
+  ],
+  "id": "keD6mt5Bbt3PnVk1",
+  "tags": []
+}

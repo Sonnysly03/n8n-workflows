@@ -1,0 +1,880 @@
+{
+  "name": "VendFlow - New order form",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "New order",
+        "formDescription": "Record a new order. Use the vendor code you were given.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Vendor code",
+              "fieldType": "password",
+              "fieldName": "vendor_code",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Buyer name",
+              "fieldName": "buyer_name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Buyer WhatsApp number",
+              "fieldName": "buyer_phone",
+              "placeholder": "08012345678",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What was ordered",
+              "fieldName": "item",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Total price (naira)",
+              "fieldType": "number",
+              "fieldName": "total",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Deposit received (naira)",
+              "fieldType": "number",
+              "fieldName": "deposit",
+              "defaultValue": "0"
+            },
+            {
+              "fieldLabel": "Due date",
+              "fieldType": "date",
+              "fieldName": "due_date",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Save order",
+          "path": "vendflow-new-order"
+        }
+      },
+      "id": "e130bea3-d94d-4b58-961d-611fee57b276",
+      "name": "New Order Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        288
+      ],
+      "webhookId": "df5070c9-f68c-460f-b1a7-85331e1540e9"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "dv80flNCJn2PGvrg",
+          "cachedResultName": "vendflow_vendors"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "access_code",
+              "keyValue": "={{ String($('New Order Form').item.json.vendor_code ?? '').trim() }}"
+            },
+            {
+              "keyName": "active",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "1e5d34f3-1c7a-4331-9be6-f8590cb4a846",
+      "name": "Find Vendor",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        288
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.vendor_id ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ec57f131-10f4-4c32-8e5b-93093958e900",
+      "name": "Vendor Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "vendor_id",
+              "type": "string",
+              "value": "={{ $json.vendor_id }}"
+            },
+            {
+              "id": "a2",
+              "name": "buyer_name",
+              "type": "string",
+              "value": "={{ String($('New Order Form').item.json.buyer_name ?? '').trim() }}"
+            },
+            {
+              "id": "a3",
+              "name": "buyer_phone",
+              "type": "string",
+              "value": "={{ (() => { const d = String($('New Order Form').item.json.buyer_phone ?? '').replace(/\\D/g, ''); return d.startsWith('0') ? '234' + d.slice(1) : d; })() }}"
+            },
+            {
+              "id": "a4",
+              "name": "item",
+              "type": "string",
+              "value": "={{ String($('New Order Form').item.json.item ?? '').trim() }}"
+            },
+            {
+              "id": "a5",
+              "name": "total",
+              "type": "number",
+              "value": "={{ Number($('New Order Form').item.json.total ?? 0) }}"
+            },
+            {
+              "id": "a6",
+              "name": "paid",
+              "type": "number",
+              "value": "={{ Number($('New Order Form').item.json.deposit ?? 0) }}"
+            },
+            {
+              "id": "a7",
+              "name": "due_date",
+              "type": "string",
+              "value": "={{ String($('New Order Form').item.json.due_date ?? '').slice(0, 10) }}"
+            },
+            {
+              "id": "a8",
+              "name": "order_code",
+              "type": "string",
+              "value": "={{ 'VF-' + $now.toFormat('yyMMdd') + '-' + Math.floor(1000 + Math.random() * 9000) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c5b49107-50f6-4a9b-a90d-ce387e77513e",
+      "name": "Shape Order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "balance",
+              "type": "number",
+              "value": "={{ $json.total - $json.paid }}"
+            },
+            {
+              "id": "b2",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.total > 0 && $json.paid >= $json.total ? 'paid' : 'new' }}"
+            },
+            {
+              "id": "b3",
+              "name": "fingerprint",
+              "type": "string",
+              "value": "={{ [$json.vendor_id, $json.buyer_phone, $json.item.toLowerCase(), $json.total, $json.due_date].join('|') }}"
+            },
+            {
+              "id": "b4",
+              "name": "problem",
+              "type": "string",
+              "value": "={{ !$json.buyer_name ? 'Enter the buyer name.' : !$json.item ? 'Enter what was ordered.' : !/^234\\d{10}$/.test($json.buyer_phone) ? 'Enter a valid Nigerian phone number, for example 08012345678.' : !($json.total > 0) ? 'The total must be more than zero.' : $json.paid < 0 ? 'The deposit cannot be negative.' : $json.paid > $json.total ? 'The deposit is more than the total.' : !$json.due_date ? 'Choose a due date.' : $json.due_date < $today.toFormat('yyyy-MM-dd') ? 'The due date is in the past.' : '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "ea6aba31-2d6a-46aa-800c-804157e56f0a",
+      "name": "Check Order",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        944,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.problem }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f77e379b-b279-49bc-a64d-57c912a5e9e4",
+      "name": "Order Is Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "fingerprint",
+              "keyValue": "={{ $('Check Order').item.json.fingerprint }}"
+            },
+            {
+              "keyName": "status",
+              "condition": "neq",
+              "keyValue": "cancelled"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "678c5c59-99dd-420d-9510-73591b3cc9d5",
+      "name": "Find Duplicate",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        96
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.order_code ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0d4d722e-9f1a-4a5c-8691-06650e6f478d",
+      "name": "Is Duplicate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1568,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Possible duplicate",
+        "completionMessage": "={{ 'Order ' + $json.order_code + ' for the same buyer, item, price and due date already exists. Nothing was saved.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "809af213-26bd-479f-ae4d-4ad87ff71185",
+      "name": "Show Duplicate",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1792,
+        16
+      ],
+      "webhookId": "857c322f-db3f-4755-a0ef-011bbca524b0"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "MYI7RWBZ9TKYPLzB",
+          "cachedResultName": "vendflow_orders"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "vendor_id",
+              "id": "vendor_id",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "order_code",
+              "id": "order_code",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "buyer_name",
+              "id": "buyer_name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "buyer_phone",
+              "id": "buyer_phone",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "item",
+              "id": "item",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "total",
+              "id": "total",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "paid",
+              "id": "paid",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "balance",
+              "id": "balance",
+              "required": false,
+              "type": "number"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "due_date",
+              "id": "due_date",
+              "required": false,
+              "type": "date"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "status",
+              "id": "status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "fingerprint",
+              "id": "fingerprint",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "buyer_token",
+              "id": "buyer_token",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "balance": "={{ $('Check Order').item.json.balance }}",
+            "buyer_name": "={{ $('Check Order').item.json.buyer_name }}",
+            "buyer_phone": "={{ $('Check Order').item.json.buyer_phone }}",
+            "buyer_token": "={{ $('Check Order').item.json.buyer_token }}",
+            "due_date": "={{ $('Check Order').item.json.due_date }}",
+            "fingerprint": "={{ $('Check Order').item.json.fingerprint }}",
+            "item": "={{ $('Check Order').item.json.item }}",
+            "order_code": "={{ $('Check Order').item.json.order_code }}",
+            "paid": "={{ $('Check Order').item.json.paid }}",
+            "status": "={{ $('Check Order').item.json.status }}",
+            "total": "={{ $('Check Order').item.json.total }}",
+            "vendor_id": "={{ $('Check Order').item.json.vendor_id }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "f9cbdd8c-c5f0-44a6-a8f9-3d114f20bede",
+      "name": "Save Order",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1824,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Check Order').item.json.paid }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a4a87f5-eaff-4bfa-8095-abe1a1609b4a",
+      "name": "Has Deposit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2048,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fQKalVYlRNoTisHa",
+          "cachedResultName": "vendflow_payments"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "vendor_id": "={{ $('Check Order').item.json.vendor_id }}",
+            "order_code": "={{ $('Check Order').item.json.order_code }}",
+            "amount": "={{ $('Check Order').item.json.paid }}",
+            "recorded_by": "vendor (new order form)"
+          },
+          "schema": [
+            {
+              "id": "vendor_id",
+              "displayName": "vendor_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "order_code",
+              "displayName": "order_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recorded_by",
+              "displayName": "recorded_by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1eed3a3a-c7d3-4684-985f-d54d31c7b5de",
+      "name": "Save Deposit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2272,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "={{ 'Order ' + $('Check Order').item.json.order_code + ' saved' }}",
+        "completionMessage": "={{ (() => { const o = $('Check Order').item.json; const link = 'https://vendflow.app.n8n.cloud/webhook/vendflow-order?t=' + o.buyer_token; const msg = 'Hello ' + o.buyer_name.split(' ')[0] + ', here is your order ' + o.order_code + ' (' + o.item + '). You can check the balance and status here: ' + link; return 'Balance to collect: ₦' + o.balance.toLocaleString('en-NG') + '. Due ' + o.due_date + '. The deposit is recorded as reported by you.\\n\\nBuyer link:\\n' + link + '\\n\\nSend it on WhatsApp:\\nhttps://wa.me/' + o.buyer_phone + '?text=' + encodeURIComponent(msg); })() }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "0ad4f27f-f1a8-4b5d-80ca-916be1a0a6fd",
+      "name": "Order Saved",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2496,
+        416
+      ],
+      "webhookId": "a39bba94-4fe6-4b0a-8320-cddad98d624f"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Order not saved",
+        "completionMessage": "={{ $json.problem }} Go back and try again.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "da656b32-3d8a-46ac-80d7-0ec14d31d5b9",
+      "name": "Show Problem",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1344,
+        288
+      ],
+      "webhookId": "18423b1b-54e0-4b06-b084-42f56b68066f"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Vendor code not recognised",
+        "completionMessage": "Check the code and try again. Nothing was saved.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d6b8e5db-204f-4c24-9c12-462d7cadf0e4",
+      "name": "Code Not Recognised",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        384
+      ],
+      "webhookId": "b7418449-f34e-4fc9-b046-ba3c0f3832e3"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const crypto = require('crypto');\nconst token = crypto.randomBytes(20).toString('hex');\nif (!token || token.length < 30) { throw new Error('Could not create buyer token'); }\nreturn { json: { ...$json, buyer_token: token } };"
+      },
+      "id": "6f2dc7e2-81e4-46b2-a857-023c76d6056a",
+      "name": "Make Buyer Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -16
+      ]
+    }
+  ],
+  "pinData": {
+    "New Order Form": [
+      {
+        "json": {
+          "vendor_code": "demo-k7m2x9",
+          "buyer_name": "Amaka Fashion Test",
+          "buyer_phone": "j08092386728",
+          "item": "Ankara midi dress (size M)",
+          "total": 65000,
+          "deposit": 30000,
+          "due_date": "2027-01-15",
+          "submittedAt": "2026-12-22T16:39:28.377+01:00",
+          "formMode": "test"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "New Order Form": {
+      "main": [
+        [
+          {
+            "node": "Find Vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Vendor": {
+      "main": [
+        [
+          {
+            "node": "Vendor Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vendor Found": {
+      "main": [
+        [
+          {
+            "node": "Shape Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code Not Recognised",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Order": {
+      "main": [
+        [
+          {
+            "node": "Order Is Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Is Valid": {
+      "main": [
+        [
+          {
+            "node": "Find Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Problem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Show Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Order": {
+      "main": [
+        [
+          {
+            "node": "Has Deposit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Deposit": {
+      "main": [
+        [
+          {
+            "node": "Save Deposit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Save Deposit": {
+      "main": [
+        [
+          {
+            "node": "Order Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Order": {
+      "main": [
+        [
+          {
+            "node": "Make Buyer Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make Buyer Token": {
+      "main": [
+        [
+          {
+            "node": "Check Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Lagos",
+    "saveDataErrorExecution": "all",
+    "availableInMCP": true
+  },
+  "versionId": "df79be03-f89b-48f8-9da9-73968556dc61",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "ebe5475c8fc356dcdfd25eb79a177dc2536055d170919a94e60300bf298bd43b"
+  },
+  "nodeGroups": [
+    {
+      "id": "4fce21bb-8a8c-4595-ad3b-2bf4abab73c5",
+      "name": "Save and confirm",
+      "nodeIds": [
+        "f9cbdd8c-c5f0-44a6-a8f9-3d114f20bede",
+        "7a4a87f5-eaff-4bfa-8095-abe1a1609b4a",
+        "1eed3a3a-c7d3-4684-985f-d54d31c7b5de",
+        "0ad4f27f-f1a8-4b5d-80ca-916be1a0a6fd"
+      ],
+      "description": "Saves the order, records any deposit as a payment, then shows the order code and balance."
+    }
+  ],
+  "id": "ZT9daGitVN2wBewG",
+  "tags": []
+}
